@@ -1,0 +1,34 @@
+{
+  "identities": [
+    {
+      "name": "lockdown",
+      "credentials": [
+        {
+          "accessKey": "5VGXM8FLIRSNRJZYEUV6",
+          "secretKey": "24b8641abddfee83c476cf885b31db92f2d23651"
+        }
+      ],
+      "actions": []
+    },
+    {
+      "name": "jaja",
+      "credentials": [
+        {
+          "accessKey": "jaja",
+          "secretKey": "jajaja"
+        }
+      ],
+      "actions": [
+        "Read:jaja",
+        "Write:jaja",
+        "List:jaja"
+      ]
+    },
+    {
+      "name": "anonymous",
+      "actions": [
+        "Read:jaja"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+name: global_apps
+
+services:
+  global_mysql:
+    container_name: global_mysql
+    image: mysql:8.0
+    env_file:
+      - ._env/mysql.env
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+    ports:
+      - "${GLOBAL_HOST}:3306:3306"
+
+volumes:
+  mysql_data:

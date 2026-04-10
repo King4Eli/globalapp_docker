@@ -1,0 +1,59 @@
+name: global_apps
+
+services:
+  global_seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    container_name: global_seaweedfs
+    restart: unless-stopped
+
+    # -ip must be this container's name: SeaweedFS reaches its own parts by it
+    command: >
+      server
+      -ip=global_seaweedfs
+      -ip.bind=0.0.0.0
+      -dir=/data
+      -s3
+      -s3.port=8333
+      -s3.config=/etc/seaweedfs/s3.json
+
+    ports:
+      - "${GLOBAL_HOST}:8333:8333"
+
+    volumes:
+      - /mnt/usb/docker-volume/seaweedfs-filestorage:/data
+      # users and their bucket permissions; edit, then: docker compose up -d --force-recreate global_seaweedfs
+      - ./._env/seaweedfs.json:/etc/seaweedfs/s3.json:ro
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # runs on every `up`, then exits: creates each bucket named in s3.json's actions ("Read:<bucket>", ...)
+  # if it's missing. s3.json only grants access; SeaweedFS never creates buckets from it.
+  global_seaweedfs_buckets:
+    image: chrislusf/seaweedfs:4.57
+    depends_on:
+      global_seaweedfs:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        buckets=$$(grep -oE '"(Read|Write|List|Tagging|Admin):[^"*]+"' /s3.json | tr -d '"' | cut -d: -f2- | sort -u)
+        [ -n "$$buckets" ] || { echo "no buckets named in s3.json"; exit 0; }
+        for b in $$buckets; do
+          i=0
+          while :; do
+            code=$$(curl -s -o /dev/null -w '%{http_code}' "http://global_seaweedfs:8888/buckets/$$b/" || true)
+            if [ "$$code" = 200 ]; then echo "bucket $$b ok"; break; fi
+            i=$$((i + 1))
+            [ "$$i" -le 30 ] || { echo "bucket $$b: still missing (filer answered $$code)" >&2; exit 1; }
+            # re-creating an existing bucket is a harmless error, so retrying is safe
+            [ "$$code" = 404 ] && echo "s3.bucket.create -name $$b" | weed shell -master=global_seaweedfs:9333 >/dev/null 2>&1 || true
+            sleep 2
+          done
+        done
+    volumes:
+      - ./._env/seaweedfs.json:/s3.json:ro

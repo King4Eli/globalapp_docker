@@ -1,0 +1,22 @@
+services:
+  reverse-vps-tunnel:
+    image: alpine:latest
+    container_name: reverse-vps-tunnel
+    restart: unless-stopped
+
+    volumes:
+      - ./.ssh/reverse_vps_tunnel:/root/.ssh/reverse_vps_tunnel:ro
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache autossh openssh-client
+        exec autossh -M 0 \
+          -i /root/.ssh/reverse_vps_tunnel \
+          -N \
+          -o ServerAliveInterval=30 \
+          -o ServerAliveCountMax=3 \
+          -o ExitOnForwardFailure=yes \
+          -o StrictHostKeyChecking=accept-new \
+          -R 10.50.0.1:9010:10.50.0.2:8333  \
+          kingeli@192.168.0.1
